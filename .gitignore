@@ -1,9 +1,10 @@
 .toolcache/
 .sessions/
 .tmp/
-/config/
 build/
-debug-sessions/
+debug-*
+/config/*
+!/config/.gitignore
 /tools/testdata/
 /ISOs/*
 !/ISOs/.gitignore
@@ -25,6 +26,3 @@ node_modules/
 .DS_Store
 ntpilot.log
 usbown.log
-
-# Local-only working notes: RCAs, plans and test reports. Never tracked.
-polishing/
