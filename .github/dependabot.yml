@@ -8,3 +8,7 @@ updates:
     directory: /tools
     schedule:
       interval: weekly
+  - package-ecosystem: npm
+    directory: /portal/server
+    schedule:
+      interval: weekly
