@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NTPilot</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z'/%3E%3Cpolyline points='3.27 6.96 12 12.01 20.73 6.96'/%3E%3Cline x1='12' y1='22.08' x2='12' y2='12'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=clone-progress-1">
+</head>
+<body>
+  <div class="ambient-glow-1"></div>
+  <div class="ambient-glow-2"></div>
+
+  <header>
+    <div class="nav-container">
+      <div class="brand">
+        <span class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        </span>
+        <span>NTPilot</span>
+      </div>
+
+      <div class="nav-stats">
+        <div class="stat-item">
+          <span class="stat-label">Host Memory</span>
+          <span class="stat-value" style="color: var(--accent-cyan);" id="stat-memory">-</span>
+        </div>
+        <button class="btn-cmd" id="btn-open-stats">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Stats</span>
+        </button>
+        <button class="btn-primary" id="btn-open-create">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Create VM</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-workspace">
+    <!-- Left Sidebar: VM List -->
+    <aside class="vm-sidebar">
+      <div class="sidebar-search">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="input-search-vm" class="search-input" placeholder="Search machines...">
+        </div>
+      </div>
+      <div class="sidebar-summary">
+        <span><span class="summary-num" id="stat-total">-</span> machines</span>
+        <span class="summary-sep">•</span>
+        <span><span class="summary-num summary-running" id="stat-running">-</span> running</span>
+      </div>
+      <div id="vm-list" class="vm-list">
+        <!-- Dynamically populated by app.js -->
+      </div>
+    </aside>
+
+    <!-- Right Pane: VNC & VM Commands -->
+    <main class="vm-main-pane" id="vm-main-pane">
+      <!-- Welcome / Unselected State -->
+      <div class="pane-empty-state" id="pane-empty-state">
+        <h2>Welcome to NTPilot</h2>
+        <p>Click on Create VM to create a new VM.</p>
+      </div>
+
+      <!-- Active VM Workspace (Hidden by default until a VM is selected) -->
+      <div class="pane-active-vm" id="pane-active-vm" style="display: none;">
+        <!-- VM Command Bar: name/meta on the left, actions on the right -->
+        <div class="vm-command-bar">
+          <div class="vm-info-group">
+            <div class="vm-name-row">
+              <span id="active-vm-name" class="active-vm-name">VM Name</span>
+            </div>
+            <div class="vm-meta-row">
+              <span class="meta-chip" id="chip-ip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <span>IP: <span id="active-vm-ip" class="meta-val-ip">DHCP</span></span>
+              </span>
+              <span class="meta-sep">•</span>
+              <span class="meta-chip" id="chip-mac">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>
+                <span id="active-vm-mac" class="meta-val">MAC: —</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="vm-action-group">
+          <div class="toolbar-btn-group">
+            <button class="btn-cmd icon-only" id="cmd-btn-settings" title="VM configuration" aria-label="VM configuration">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.09a2 2 0 0 1 1 1.74v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <!-- Remote tools: Debugger Console (debugger only) + PowerShell and
+               File Manager (debugger + debuggee, both served by winexecutor) -->
+          <div class="toolbar-btn-group">
+            <button class="btn-cmd btn-console icon-only" id="cmd-btn-console" title="Debugger Console" style="display:none;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
+            </button>
+            <button class="btn-cmd btn-ps icon-only" id="cmd-btn-powershell" title="PowerShell" style="display:none;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            </button>
+            <button class="btn-cmd btn-files icon-only" id="cmd-btn-files" title="File Manager" style="display:none;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </button>
+          </div>
+          <div class="toolbar-divider" id="remote-divider" style="display:none;"></div>
+
+          <!-- Power Controls -->
+          <div class="toolbar-btn-group">
+            <button class="btn-cmd btn-start icon-only" id="cmd-btn-start" title="Start VM">
+              <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+            <button class="btn-cmd btn-stop icon-only" id="cmd-btn-stop" title="Stop VM">
+              <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+            </button>
+            <button class="btn-cmd btn-reset icon-only" id="cmd-btn-reset" title="Reset VM">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+          </div>
+
+          <div class="toolbar-divider"></div>
+
+          <!-- VNC Controls -->
+          <div class="toolbar-btn-group">
+            <button class="btn-cmd btn-snapshot icon-only" id="cmd-btn-snapshot" title="Manage Snapshots">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </button>
+            <button class="btn-cmd btn-vnc-ctrl" id="cmd-btn-ctrlaltdel" title="Send Ctrl+Alt+Del">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/></svg>
+              Ctrl+Alt+Del
+            </button>
+            <button class="btn-cmd btn-vnc-ctrl icon-only" id="cmd-btn-fullscreen" title="Fullscreen VNC Viewer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            </button>
+          </div>
+          </div>
+        </div>
+
+        <!-- VNC Viewport / Offline Placeholder Container -->
+        <div class="vnc-viewport-container" id="vnc-viewport-container">
+          <!-- Offline State Card (shown when VM is STOPPED) -->
+          <div class="vm-offline-card" id="vm-offline-card" style="display: none;">
+            <h3>Machine Offline</h3>
+            <p id="offline-desc">This Virtual Machine is currently powered off.</p>
+            <button class="btn-primary btn-large" id="offline-btn-start">
+              <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span>Power On</span>
+            </button>
+            <div class="offline-specs-grid" id="offline-specs-grid">
+              <!-- Dynamically populated specs -->
+            </div>
+          </div>
+
+          <!-- VNC Canvas Wrapper (shown when VM is RUNNING) -->
+          <div id="vnc-canvas-wrapper" class="vnc-canvas-wrapper">
+            <div class="spinner-container" id="vnc-spinner" style="display: none;">
+              <div class="spinner"></div>
+              <span>Connecting to VNC Video Stream...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="vm-context-menu" class="vm-context-menu" role="menu" aria-label="Machine actions">
+    <button type="button" id="vm-menu-settings" role="menuitem">Settings</button>
+    <button type="button" id="vm-menu-clone" role="menuitem">Clone machine</button>
+    <button type="button" id="vm-menu-delete" class="danger" role="menuitem">Delete machine</button>
+  </div>
+
+  <!-- Create VM Modal -->
+  <div class="modal-overlay" id="create-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="modal-title">Create VM</span>
+        <button class="btn-close" id="btn-close-create">&times;</button>
+      </div>
+      <form id="create-form">
+        <div class="form-group">
+          <label class="form-label">Machine Name</label>
+          <input type="text" class="form-input" id="input-name" placeholder="e.g. win10-dev-01" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role / Profile</label>
+          <select class="form-select" id="select-role">
+            <option value="default">Default Profile</option>
+            <option value="debugger">KDNET Debugger Profile</option>
+            <option value="debuggee">KDNET Debuggee Profile</option>
+          </select>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label">VM IP Address</label>
+            <input type="text" class="form-input" id="input-ip" value="dhcp" placeholder="dhcp or static IP" required>
+          </div>
+          <div class="form-group" id="group-debugger-ip" style="display: none;">
+            <label class="form-label">Debugger Host IP</label>
+            <input type="text" class="form-input" id="input-debugger-ip" value="192.168.100.100" placeholder="e.g. 192.168.100.100">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="select-audio">Audio device</label>
+          <select class="form-select" id="select-audio">
+            <option value="none">Disabled</option>
+            <option value="intel-hda">Intel HDA</option>
+          </select>
+          <p class="form-hint">This adds guest audio hardware. It does not stream audio to the browser.</p>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Windows ISO Image</label>
+          <select class="form-select" id="select-iso" required>
+            <option value="">Loading ISOs...</option>
+          </select>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label">RAM (MB)</label>
+            <input type="number" class="form-input" id="input-ram" value="4096" min="1024" max="32768" step="512" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">vCPUs</label>
+            <input type="number" class="form-input" id="input-cpu" value="2" min="1" max="16" required>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 0.5rem;" id="btn-submit-create">
+          <span>Launch Virtual Machine</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Clone VM Modal -->
+  <div class="modal-overlay" id="clone-modal">
+    <div class="modal-content modal-content-confirm">
+      <div class="modal-header">
+        <span class="modal-title">Clone machine</span>
+        <button class="btn-close" id="btn-close-clone" type="button" aria-label="Close">&times;</button>
+      </div>
+      <form id="clone-form">
+        <p class="confirm-message">Create a stopped copy of <strong id="clone-source-name"></strong>.</p>
+        <div class="form-group">
+          <label class="form-label" for="clone-name">New machine name</label>
+          <input class="form-input" id="clone-name" type="text" pattern="[A-Za-z0-9_-]+" required autocomplete="off">
+          <p class="form-hint" id="clone-error" role="alert"></p>
+        </div>
+        <p class="form-hint" id="clone-progress" role="status" aria-live="polite" hidden>Cloning the disk image. This may take a few minutes.</p>
+        <div class="confirm-actions">
+          <button class="btn-cmd" id="btn-cancel-clone" type="button">Cancel</button>
+          <button class="btn-primary" id="btn-submit-clone" type="submit">
+            <span class="spinner" id="clone-spinner" aria-hidden="true" hidden></span>
+            <span id="clone-submit-label">Clone machine</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Snapshot Manager Modal -->
+  <div class="modal-overlay" id="snapshot-modal">
+    <div class="modal-content modal-content-wide">
+      <div class="modal-header">
+        <span class="modal-title">Snapshots — <span id="snapshot-vm-name">VM</span></span>
+        <button class="btn-close" id="btn-close-snapshot">&times;</button>
+      </div>
+
+      <div class="snapshot-create-row">
+        <input type="text" class="form-input" id="input-snapshot-name" placeholder="New snapshot name (e.g. clean-baseline)">
+        <button class="btn-primary" id="btn-create-snapshot">
+          <span>+ Create Snapshot</span>
+        </button>
+      </div>
+      <p class="snapshot-hint" id="snapshot-hint">Live snapshots (including RAM) are captured while the VM runs; offline snapshots are taken from the disk image when it is stopped.</p>
+
+      <div class="snapshot-list-wrap">
+        <table class="snapshot-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Size</th>
+              <th>Created</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="snapshot-list-body">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+        <div class="snapshot-empty" id="snapshot-empty" style="display:none;">
+          No snapshots yet. Create one above to capture the current machine state.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Host Stats Modal -->
+  <div class="modal-overlay" id="stats-modal">
+    <div class="modal-content modal-content-wide">
+      <div class="modal-header">
+        <span class="modal-title">Host Stats</span>
+        <button class="btn-close" id="btn-close-stats">&times;</button>
+      </div>
+      <div class="stats-body" id="stats-body">
+        <!-- Dynamically populated -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Debugger Console Modal -->
+  <div class="modal-overlay" id="console-modal">
+    <div class="modal-content modal-content-console">
+      <div class="modal-header">
+        <span class="modal-title">Console: <span id="console-vm-name">VM</span></span>
+        <button class="btn-close" id="btn-close-console">&times;</button>
+      </div>
+
+      <div class="console-statusbar">
+        <div class="console-states">
+          <span class="dbg-conn" id="dbg-conn">
+            <span class="dbg-conn-led"></span>
+            <span id="dbg-conn-text">Checking…</span>
+          </span>
+          <span class="dbg-pill">
+            <span class="dbg-pill-label">Session</span>
+            <span class="dbg-pill-val" id="dbg-session-val">—</span>
+          </span>
+          <span class="dbg-pill">
+            <span class="dbg-pill-label">Target</span>
+            <span class="dbg-pill-val" id="dbg-target-val">—</span>
+          </span>
+        </div>
+        <div class="console-actions">
+          <button class="btn-cmd icon-only" id="dbg-btn-settings" title="Connection settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button class="btn-cmd" id="dbg-btn-break" title="Break into the running target" disabled>Break</button>
+          <button class="btn-cmd" id="dbg-btn-go" title="Resume the target" disabled>Go</button>
+          <button class="btn-cmd" id="dbg-btn-detach" title="Detach the debugger session" disabled>Detach</button>
+          <button class="btn-primary" id="dbg-btn-attach"><span>Attach</span></button>
+        </div>
+      </div>
+
+      <div class="console-output-wrap">
+        <div class="console-output" id="console-output"></div>
+        <div class="console-spinner" id="console-spinner" hidden><div class="spinner"></div></div>
+      </div>
+
+      <form class="console-input-row" id="console-form">
+        <span class="console-prompt">kd&gt;</span>
+        <input type="text" class="console-input" id="console-input" placeholder="Attach a session to run commands" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+        <button type="submit" class="btn-cmd console-send" id="console-send" disabled>Send</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- PowerShell Console Modal -->
+  <div class="modal-overlay" id="ps-modal">
+    <div class="modal-content modal-content-console">
+      <div class="modal-header">
+        <span class="modal-title">PowerShell: <span id="ps-vm-name">VM</span></span>
+        <button class="btn-close" id="btn-close-ps">&times;</button>
+      </div>
+
+      <div class="console-statusbar">
+        <div class="console-states">
+          <span class="dbg-conn" id="ps-conn">
+            <span class="dbg-conn-led"></span>
+            <span id="ps-conn-text">Checking…</span>
+          </span>
+        </div>
+        <div class="console-actions">
+          <button class="btn-cmd icon-only" id="ps-btn-settings" title="Connection settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button class="btn-cmd" id="ps-btn-stop" title="Stop the running command" disabled>Stop</button>
+        </div>
+      </div>
+
+      <div class="console-output-wrap">
+        <div class="console-output" id="ps-output"></div>
+        <div class="console-spinner" id="ps-spinner" hidden><div class="spinner"></div></div>
+      </div>
+
+      <form class="console-input-row" id="ps-form">
+        <span class="console-prompt">PS&gt;</span>
+        <input type="text" class="console-input" id="ps-input" placeholder="Type a PowerShell command and press Enter" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+        <button type="submit" class="btn-cmd console-send" id="ps-send" disabled>Run</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- File Manager Modal -->
+  <div class="modal-overlay" id="files-modal">
+    <div class="modal-content modal-content-files">
+      <div class="modal-header">
+        <span class="modal-title">Files: <span id="files-vm-name">VM</span></span>
+        <button class="btn-close" id="btn-close-files">&times;</button>
+      </div>
+
+      <div class="files-statusbar">
+        <div class="files-states">
+          <span class="dbg-conn" id="fm-conn">
+            <span class="dbg-conn-led"></span>
+            <span id="fm-conn-text">Checking…</span>
+          </span>
+        </div>
+        <div class="files-actions">
+          <button class="btn-cmd icon-only" id="fm-btn-settings" title="Connection settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button class="btn-cmd icon-only" id="fm-btn-refresh" title="Refresh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </button>
+          <button class="btn-primary" id="fm-btn-upload" title="Upload files">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Upload</span>
+          </button>
+          <input type="file" id="fm-file-input" multiple hidden>
+        </div>
+      </div>
+
+      <div class="files-navbar">
+        <button class="btn-cmd icon-only" id="fm-btn-up" title="Up one level">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+        </button>
+        <form class="fm-path-form" id="fm-path-form">
+          <input type="text" class="fm-path-input" id="fm-path-input" placeholder="C:\" spellcheck="false" autocomplete="off" autocapitalize="off">
+        </form>
+      </div>
+
+      <div class="files-list-wrap">
+        <div class="files-list-scroll">
+          <table class="snapshot-table fm-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Size</th>
+                <th>Modified</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="fm-list-body">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+          <div class="fm-empty" id="fm-empty" hidden>This folder is empty.</div>
+        </div>
+        <div class="console-spinner" id="fm-spinner" hidden><div class="spinner"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Selected-machine configuration panel -->
+  <div class="modal-overlay" id="config-modal" aria-hidden="true">
+    <div class="modal-content modal-content-config">
+      <div class="modal-header">
+        <span class="modal-title">Configuration</span>
+        <button class="btn-close" id="btn-close-config" aria-label="Close configuration">&times;</button>
+      </div>
+      <div class="config-tabs" role="tablist">
+        <button class="config-tab active" id="config-tab-machine" data-config-tab="machine" role="tab">Machine</button>
+        <button class="config-tab" id="config-tab-services" data-config-tab="services" role="tab">Services</button>
+      </div>
+      <section id="config-machine-panel" class="config-panel" data-config-panel="machine" role="tabpanel">
+        <form id="machine-config-form">
+          <div class="form-group">
+            <label class="form-label" for="machine-config-name">VM name</label>
+            <input type="text" class="form-input" id="machine-config-name" pattern="[A-Za-z0-9_-]+" required>
+            <p class="form-hint" id="machine-name-hint"></p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="machine-config-ip-mode">Network mode</label>
+            <select class="form-select" id="machine-config-ip-mode">
+              <option value="dhcp">DHCP</option>
+              <option value="static">Static IPv4</option>
+            </select>
+          </div>
+          <div class="form-group" id="machine-config-ip-group">
+            <label class="form-label" for="machine-config-ip">Static IPv4 address</label>
+            <input type="text" class="form-input" id="machine-config-ip" placeholder="192.168.100.42" inputmode="numeric">
+            <p class="form-hint" id="machine-ip-hint"></p>
+          </div>
+          <div class="form-group" id="machine-debugger-ip-group">
+            <label class="form-label" for="machine-config-debugger-ip">Debugger host IP</label>
+            <input type="text" class="form-input" id="machine-config-debugger-ip" placeholder="192.168.100.100" inputmode="numeric">
+            <p class="form-hint" id="machine-debugger-ip-hint">The KDNET setting is applied through WinExecutor and takes effect after a Windows reboot.</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="machine-config-audio">Audio device</label>
+            <select class="form-select" id="machine-config-audio">
+              <option value="none">Disabled</option>
+              <option value="intel-hda">Intel HDA</option>
+            </select>
+            <p class="form-hint" id="machine-audio-hint">Audio hardware changes apply on the next VM restart; this does not provide browser audio.</p>
+          </div>
+          <div class="config-progress" id="machine-config-progress" hidden aria-live="polite"></div>
+          <div class="config-actions">
+            <button type="button" class="btn-cmd" id="btn-cancel-config">Cancel</button>
+            <button type="submit" class="btn-primary" id="btn-save-machine-config"><span>Save machine settings</span></button>
+          </div>
+        </form>
+      </section>
+      <section id="config-services-panel" class="config-panel" data-config-panel="services" role="tabpanel" hidden>
+        <form id="services-config-form">
+          <fieldset class="config-fieldset">
+            <legend>Watchdog management</legend>
+            <div class="form-group"><label class="form-label" for="service-watchdog-user">Username</label><input type="text" class="form-input" id="service-watchdog-user" autocomplete="off"></div>
+            <div class="form-group"><label class="form-label" for="service-watchdog-pass">Password</label><input type="password" class="form-input" id="service-watchdog-pass" autocomplete="new-password" placeholder="Leave blank to keep current"></div>
+            <div class="form-group"><label class="form-label" for="service-watchdog-port">Port</label><input type="number" class="form-input" id="service-watchdog-port" min="1" max="65535"></div>
+            <p class="form-hint" id="service-watchdog-hint"></p>
+          </fieldset>
+          <fieldset class="config-fieldset">
+            <legend>WinExecutor connection</legend>
+            <div class="form-group"><label class="form-label" for="service-wx-user">Username</label><input type="text" class="form-input" id="service-wx-user" autocomplete="off"></div>
+            <div class="form-group"><label class="form-label" for="service-wx-pass">Password</label><input type="password" class="form-input" id="service-wx-pass" autocomplete="new-password" placeholder="Leave blank to keep current"></div>
+            <div class="form-group"><label class="form-label" for="service-wx-port">Port</label><input type="number" class="form-input" id="service-wx-port" min="1" max="65535"></div>
+            <p class="form-hint" id="service-wx-hint"></p>
+          </fieldset>
+          <fieldset class="config-fieldset" id="service-wdbg-fieldset">
+            <legend>WinDBGRemote connection</legend>
+            <div class="form-group"><label class="form-label" for="service-wdbg-user">Username</label><input type="text" class="form-input" id="service-wdbg-user" autocomplete="off"></div>
+            <div class="form-group"><label class="form-label" for="service-wdbg-pass">Password</label><input type="password" class="form-input" id="service-wdbg-pass" autocomplete="new-password" placeholder="Leave blank to keep current"></div>
+            <div class="form-group"><label class="form-label" for="service-wdbg-port">Port</label><input type="number" class="form-input" id="service-wdbg-port" min="1" max="65535"></div>
+            <div class="form-group"><label class="form-label" for="service-wdbg-timeout">Command timeout (seconds)</label><input type="number" class="form-input" id="service-wdbg-timeout" min="1" max="600"></div>
+            <p class="form-hint" id="service-wdbg-hint"></p>
+          </fieldset>
+          <div class="config-actions"><button type="submit" class="btn-primary" id="btn-save-services"><span>Save service settings</span></button></div>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <!-- Confirm Dialog -->
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal-content modal-content-confirm">
+      <div class="modal-header">
+        <span class="modal-title" id="confirm-title">Are you sure?</span>
+        <button class="btn-close" id="btn-close-confirm">&times;</button>
+      </div>
+      <p class="confirm-message" id="confirm-message"></p>
+      <div class="confirm-actions">
+        <button class="btn-cmd" id="btn-confirm-cancel">Cancel</button>
+        <button class="btn-primary" id="btn-confirm-ok"><span>Confirm</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script type="module" src="app.js?v=debugger-host-drift-2"></script>
+</body>
+</html>

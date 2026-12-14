@@ -1,0 +1,5 @@
+# Everything under vms/ is generated per-VM at create time (qcow2, unattend/,
+# installer/, *.qcow2 disks, monitor sockets, snapshots). Keep this folder in the
+# repo but do not track any of that generated content.
+*
+!.gitignore

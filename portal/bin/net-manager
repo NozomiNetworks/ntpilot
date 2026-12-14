@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+'use strict';
+
+const { NetworkManager } = require('../server/lib/host-tools');
+async function main() {
+    const action = process.argv[2];
+    if (!['status', 'create', 'delete'].includes(action) || process.argv.length !== 3)
+        throw new Error('Usage: net-manager {status|create|delete}');
+    const manager = new NetworkManager();
+    // status stays non-interactive: it only checks the NAT rule with privilege.
+    const result = action === 'status' ? await manager.status() : await manager.withSudo(() => manager[action]());
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+}
+main().catch(error => {
+    process.stderr.write(`[ERROR] ${error.message}\n`);
+    process.exitCode = 1;
+});

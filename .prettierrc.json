@@ -1,0 +1,17 @@
+{
+    "printWidth": 120,
+    "tabWidth": 4,
+    "useTabs": false,
+    "semi": true,
+    "singleQuote": true,
+    "arrowParens": "avoid",
+    "bracketSpacing": true,
+    "endOfLine": "lf",
+    "overrides": [
+        {
+            "comment": "The portal commands are Node scripts without a .js suffix, so the parser has to be named.",
+            "files": ["portal/bin/*"],
+            "options": { "parser": "babel" }
+        }
+    ]
+}

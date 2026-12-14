@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fmt-check:
+    name: Static checks (prettier + clang-format)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: portal/server/package-lock.json
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format
+      - name: npm ci
+        run: npm ci --prefix portal/server
+      - name: Format checks
+        run: make fmt-check
+
+  go-unit:
+    name: Go unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/go.mod
+      - name: Go vet + unit tests + script syntax
+        run: make test-mcp-unit
+
+  portal:
+    name: Portal tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: portal/server/package-lock.json
+      - name: Install qemu-img
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils
+      - name: npm ci
+        run: npm ci --prefix portal/server
+      - name: server.js + node tests + bin syntax
+        run: make test-portal
+
+  cpp:
+    name: dbgeng-rest C++ tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure
+        run: cmake -S tools/native/dbgeng-rest -B build/dbgeng-rest -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/dbgeng-rest -j
+      - name: Test (unit + lifeline)
+        run: ctest --test-dir build/dbgeng-rest --output-on-failure
+
+  build:
+    name: Cross-compile build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/go.mod
+      - name: Install mingw-w64 (dbgeng-rest.exe cross-compile)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64
+      - name: Build MCP, CLIs, Windows agents, installers
+        run: |
+          make -C tools GO="$(command -v go)" build
+          make installers-sync
+
+  ci-ok:
+    name: CI green
+    needs: [fmt-check, go-unit, portal, cpp, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All CI jobs passed
+        run: echo "fmt-check, go-unit, portal, cpp, and build all passed"

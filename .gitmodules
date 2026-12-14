@@ -1,0 +1,3 @@
+[submodule "external/busbip"]
+	path = external/busbip
+	url = https://github.com/NozomiNetworks/busbip.git

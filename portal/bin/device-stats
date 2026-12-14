@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+'use strict';
+
+const { deviceStats } = require('../server/lib/host-tools');
+async function main() {
+    const args = process.argv.slice(2);
+    if (args.includes('-h') || args.includes('--help'))
+        return process.stdout.write('Usage: device-stats [-j|--json]\n');
+    if (args.some(arg => !['-j', '--json', '--no-color'].includes(arg))) throw new Error(`Unknown option: ${args[0]}`);
+    const stats = await deviceStats();
+    if (args.includes('-j') || args.includes('--json'))
+        return process.stdout.write(`${JSON.stringify(stats, null, 2)}\n`);
+    process.stdout.write(
+        `PC DEVICE STATISTICS\nHostname: ${stats.hostname}\nOS: ${stats.os}\nKernel: ${stats.kernel}\nUptime: ${stats.uptime}\nCPU: ${stats.cpu.model} (${stats.cpu.cores} cores, ${stats.cpu.usage_pct}%)\nRAM: ${stats.memory.ram_summary}\nSwap: ${stats.memory.swap_summary}\nDisks:\n`,
+    );
+    for (const disk of stats.disks)
+        process.stdout.write(`  ${disk.filesystem} ${disk.used}/${disk.size} ${disk.use_pct} ${disk.mount}\n`);
+}
+main().catch(error => {
+    process.stderr.write(`[ERROR] ${error.message}\n`);
+    process.exitCode = 1;
+});

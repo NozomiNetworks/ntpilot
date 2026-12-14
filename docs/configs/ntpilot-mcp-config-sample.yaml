@@ -1,0 +1,13 @@
+# Production MCP configuration. The MCP contacts only vm-manager; vm-manager
+# discovers guest IPs and supplies the WinExecutor/WinDBGRemote credentials.
+# Snapshot names remain explicit here because they are MCP workflow policy.
+
+vm_manager:
+  url: "https://10.41.31.100:8443"
+  username: nozomi
+  password: change-me-manager
+  verify_ssl: false
+  debugger_vm: win10-debugger
+  debuggee_vm: win10-debuggee
+  debugger_snapshot: clean-debugger
+  debuggee_snapshot: clean-debuggee

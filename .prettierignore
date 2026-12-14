@@ -1,0 +1,7 @@
+node_modules/
+build/
+tools/build/
+portal/server/node_modules/
+
+# Vendored upstream sources are kept byte-identical to their releases.
+tools/native/dbgeng-rest/third_party/

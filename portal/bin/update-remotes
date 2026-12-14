@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { VmManager } = require('../server/lib/vm-manager');
+const { RemoteUpdater, buildArtifacts } = require('../server/lib/remote-updater');
+
+function one(args, name, fallback) {
+    const index = args.findIndex(arg => arg === name || arg.startsWith(`${name}=`));
+    if (index < 0) return fallback;
+    const value = args[index] === name ? args[index + 1] : args[index].slice(name.length + 1);
+    args.splice(index, args[index] === name ? 2 : 1);
+    if (!value) throw new Error(`${name} requires a value`);
+    return value;
+}
+function many(args, name, fallback) {
+    const index = args.indexOf(name);
+    if (index < 0) return fallback;
+    let end = index + 1;
+    while (end < args.length && !args[end].startsWith('--')) end++;
+    const values = args.slice(index + 1, end);
+    args.splice(index, end - index);
+    if (!values.length) throw new Error(`${name} requires at least one value`);
+    return values;
+}
+
+async function main() {
+    const args = process.argv.slice(2);
+    if (args.includes('-h') || args.includes('--help')) {
+        process.stdout.write(
+            'Usage: update-remotes [--config PORTAL_YAML] [--roles debuggee debugger] [--machines NAME...] [--no-build] [--build-dir DIR] [--report FILE] [--insecure]\n',
+        );
+        return;
+    }
+    // Same default as every other portal command: without it, omitting
+    // --config reached path.resolve(undefined) and reported the Node type
+    // error for "paths[0]" instead of the file it meant to read.
+    const repoRoot = path.resolve(__dirname, '../..');
+    const configFile = path.resolve(one(args, '--config', path.join(repoRoot, 'config', 'portal.yaml')));
+    const roles = many(args, '--roles', ['debuggee', 'debugger']);
+    const selectors = many(args, '--machines', []);
+    const buildDir = path.resolve(one(args, '--build-dir', path.join(__dirname, '../../tools/build/remote-update')));
+    const report = one(args, '--report', null);
+    const noBuild = args.includes('--no-build');
+    if (noBuild) args.splice(args.indexOf('--no-build'), 1);
+    const insecure = args.includes('--insecure');
+    if (insecure) args.splice(args.indexOf('--insecure'), 1);
+    if (args.length) throw new Error(`Unknown argument: ${args[0]}`);
+    if (roles.some(role => !['debuggee', 'debugger'].includes(role)))
+        throw new Error('--roles accepts only debuggee and debugger');
+    const manager = new VmManager({ configFile, repoRoot });
+    const selected = selectors.length
+        ? selectors.map(name => manager.find(name))
+        : manager.machines().filter(machine => roles.includes(machine.role));
+    if (!selected.length) throw new Error('No machines matched the selection.');
+    if (!noBuild) await buildArtifacts(buildDir, [...new Set(selected.map(machine => machine.role))]);
+    const updater = new RemoteUpdater(manager, { insecure });
+    const results = [];
+    for (const machine of selected) {
+        process.stdout.write(`${machine.name}: starting update\n`);
+        results.push(await updater.deploy(machine, buildDir));
+        process.stdout.write(`${machine.name}: verified and committed ${results.at(-1).update_id}\n`);
+        if (report) {
+            fs.mkdirSync(path.dirname(path.resolve(report)), { recursive: true });
+            fs.writeFileSync(path.resolve(report), `${JSON.stringify(results, null, 2)}\n`);
+        }
+    }
+}
+main().catch(error => {
+    process.stderr.write(`[ERROR] ${error.message}\n`);
+    process.exitCode = 1;
+});

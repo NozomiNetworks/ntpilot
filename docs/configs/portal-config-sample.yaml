@@ -1,0 +1,66 @@
+# Portal credentials. Copy to config/portal.yaml, replace the passwords, then:
+#   make vm-manager-restart
+#
+# The portal creates this file itself with nozomi:nozomi defaults on first
+# start, so copying this sample is only needed to seed a machine up front. It is
+# never committed (/config/ is gitignored) and is written with mode 660.
+#
+# Start with: make vm-manager-start VM_MANAGER_CONFIG=/path/to/portal.yaml
+# PORTAL_USER / PORTAL_PASS are refused at startup rather than silently ignored.
+
+# Relative values are resolved from this file's directory. Restart the portal
+# after changing either location.
+paths:
+  vms: ../vms
+  isos: ../ISOs
+
+# What callers must present to reach the portal itself.
+#
+# The MCP repeats these in its own config/live.yaml as vm_manager.username and
+# vm_manager.password. They must match: nothing enforces it, and a mismatch
+# surfaces as a 401 on every proxied call.
+portal:
+  address: 127.0.0.1
+  port: 8443
+  username: nozomi
+  password: change-me-portal
+
+# Authoritative mutable machine records, keyed by stable VM UUID. Every machine
+# owns its service credentials and ports because guests may be rotated independently.
+#
+# Do not edit this block by hand. The portal owns it: it adds a record on create
+# and clone, rewrites one on any settings change, and drops it on delete, saving
+# the whole file each time, so a hand-edited value is overwritten on the next
+# save. Change these records through the web UI, the portal API, or vm-manager
+# and let the portal write the file. That write also drops the comments, so they
+# do not survive into config/portal.yaml.
+#
+# The example below is commented out because the machine it names does not exist
+# yet. A live record would put a VM with no disk behind it in the inventory, and
+# the portal would refuse that name on create (VM_EXISTS). Copy this file as it
+# is: the portal adds the key itself, starting empty.
+#
+# machines:
+#   00000000-0000-4000-8000-000000000001:
+#     name: win10-debugger
+#     role: debugger
+#     ip: 192.168.100.100
+#     debugger_ip: 192.168.100.100
+#     audio_device: none
+#     mac: 52:54:00:00:00:01
+#     ram_mb: 8192
+#     vcpus: 4
+#     services:
+#       watchdog:
+#         username: nozomi
+#         password: change-me-debugger-watchdog
+#         port: 8444
+#       winexecutor:
+#         username: nozomi
+#         password: change-me-debugger-winexecutor
+#         port: 8443
+#       windbgremote:
+#         username: nozomi
+#         password: change-me-debugger-windbgremote
+#         port: 5500
+#         timeout_ms: 60000

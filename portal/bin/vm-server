@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+'use strict';
+
+const path = require('node:path');
+const { PortalSupervisor } = require('../server/lib/host-tools');
+
+async function main() {
+    const args = process.argv.slice(2);
+    const action = args.shift();
+    let config;
+    if (args[0] === '--config') {
+        config = args[1];
+        args.splice(0, 2);
+    } else if (args[0] && args[0].startsWith('--config=')) config = args.shift().slice(9);
+    if (
+        !['start', 'stop', 'restart', 'status'].includes(action) ||
+        args.length ||
+        ((action === 'stop' || action === 'status') && config)
+    ) {
+        throw new Error('Usage: vm-server {start|stop|restart|status} [--config FILE]');
+    }
+    const supervisor = new PortalSupervisor();
+    if (action === 'stop' || action === 'restart') await supervisor.stop();
+    if (action === 'restart') await new Promise(resolve => setTimeout(resolve, 250));
+    const result =
+        action === 'start' || action === 'restart'
+            ? await supervisor.start(config && path.resolve(config))
+            : supervisor.status();
+    if (action === 'status')
+        process.stdout.write(`NTPilot Portal is ${result.running ? `RUNNING (PID: ${result.pid})` : 'STOPPED'}.\n`);
+    else if (action === 'stop') process.stdout.write('NTPilot Portal stopped.\n');
+    else process.stdout.write(`NTPilot Portal started (PID: ${result.pid}).\n`);
+}
+main().catch(error => {
+    process.stderr.write(`[ERROR] ${error.message}\n`);
+    process.exitCode = 1;
+});
