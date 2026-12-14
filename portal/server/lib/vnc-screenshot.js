@@ -155,39 +155,28 @@ function captureFramebuffer({ host, port, timeoutMs = DEFAULT_TIMEOUT_MS }) {
             settled = true;
             clearTimeout(deadline);
             clearTimeout(settle);
-            try {
-                socket.destroy();
-            } catch (_) {}
+            socket.destroy();
             if (result instanceof Error) reject(result);
             else resolve(result);
         };
         const fail = error => finish(error instanceof Error ? error : new Error(String(error)));
 
-        // rfb2 throws from inside its protocol callbacks (unsupported security,
-        // malformed frames). Those run inside the socket's data handler, so an
-        // uncaught throw would take the whole portal process down; convert it
-        // into a rejected capture instead.
-        const emit = socket.emit.bind(socket);
-        socket.emit = (event, ...args) => {
-            if (event !== 'data') return emit(event, ...args);
-            try {
-                return emit(event, ...args);
-            } catch (error) {
-                const message = String((error && error.message) || error);
-                const code = /security/i.test(message) ? 'VNC_AUTH_REQUIRED' : 'VNC_PROTOCOL_ERROR';
-                const status = code === 'VNC_AUTH_REQUIRED' ? 501 : 502;
-                fail(screenshotError(code, message, status));
-                return false;
-            }
-        };
-
         deadline = setTimeout(() => {
             fail(screenshotError('VNC_TIMEOUT', `no framebuffer received within ${timeoutMs} ms`, 504));
         }, timeoutMs);
 
-        const client = rfb.createConnection({ stream: socket, security: [rfb.security.None] });
+        // QEMU can send a capability-only update for a pseudo-encoding.
+        // This capture requests one full framebuffer and consumes raw pixels.
+        const client = rfb.createConnection({
+            stream: socket,
+            security: [rfb.security.None],
+            encodings: [rfb.encodings.raw],
+            pixelFormat: 'server',
+        });
         client.on('error', error => {
-            fail(screenshotError('VNC_PROTOCOL_ERROR', String((error && error.message) || error), 502));
+            const authRequired = error.code === 'UNSUPPORTED_SECURITY' || error.code === 'AUTH_REQUIRED';
+            const code = authRequired ? 'VNC_AUTH_REQUIRED' : 'VNC_PROTOCOL_ERROR';
+            fail(screenshotError(code, error.message, authRequired ? 501 : 502));
         });
         client.on('connect', () => {
             width = client.width;
