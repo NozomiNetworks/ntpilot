@@ -2,6 +2,9 @@
 
 [![CI](https://github.com/NozomiNetworks/secres-ntpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/NozomiNetworks/secres-ntpilot/actions/workflows/ci.yml)
 
+> The NTPilot Portal is tested on Debian 13 (KVM required). The
+> MCP server can run on any other system that reaches the Portal server over HTTPS.
+
 NTPilot is an agent-driven Windows kernel-driver analysis lab. It combines a
 server to manage QEMU vms, a debugger/debuggee VM pair, guest execution services,
 kernel-debugger automation, and an MCP server. USB drivers also get a
@@ -39,6 +42,7 @@ That sequence leaves the lab without machines. To get a working pair:
 1. Put a supported Windows 10 or 11 x86-64 ISO in `ISOs/`; both machines
    install from it.
 2. Create at least two machines: one `debugger` and one `debuggee`.
+3. Create a snapshot for `debugger` and `debuggee` machines.
 
 Creation is a Portal action, so the **Create VM** button in the web UI at
 `https://127.0.0.1:8443` and the CLI both work;
@@ -53,7 +57,7 @@ To connect an agent to the lab:
    make ntpilot-mcp
    ```
 
-2. Write its config (ignored by Git). With the MCP on the same machine as the
+2. Write its config (e.g., in `config/live.yaml`). With the MCP on the same machine as the
    Portal, the sample reduces to:
 
    ```yaml
