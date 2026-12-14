@@ -7,9 +7,9 @@ Portal web UI at `https://127.0.0.1:8443` (after starting the Portal).
 
 ## 1. Prepare the host
 
-Required build tools are Git, Go, Node.js/npm, CMake, MinGW-w64, curl, and
-Python 3. Running VMs also requires QEMU/KVM. `make init` reports
-missing tools; it does not install system packages.
+Required build tools are Git, Go, Node.js 22.12 or newer with npm, CMake,
+MinGW-w64, curl, and Python 3. Running VMs also requires QEMU/KVM.
+Use your package manager to install any tools that `make init` reports as missing.
 
 ```bash
 git clone --recurse-submodules <repository-url> ntpilot

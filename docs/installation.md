@@ -145,9 +145,9 @@ Steps 6-8 (building, configuring, and running the MCP server) are covered in
 
 ## Host prerequisites and initialization
 
-The build requires Git, Go, Node.js/npm, CMake, a POSIX-thread MinGW-w64 C++
-compiler, curl, and Python 3. VM creation/runtime also requires
-`qemu-img`, `qemu-system-x86_64`, KVM access, `ip`, dnsmasq, and permission to
+The build requires Git, Go, Node.js 22.12 or newer with npm, CMake, a
+POSIX-thread MinGW-w64 C++ compiler, curl, and Python 3. To run VMs, you also
+need `qemu-img`, `qemu-system-x86_64`, KVM access, `ip`, dnsmasq, and permission to
 create TAP/bridge devices and firewall/NAT rules. On Debian and Ubuntu, install
 dnsmasq from `dnsmasq-base`: the `dnsmasq` package also starts a system service
 that takes port 53 on every address and stops the lab network from starting

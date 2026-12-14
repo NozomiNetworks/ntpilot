@@ -54,7 +54,7 @@ function framebufferUpdate(width, height, [red, green, blue]) {
     return Buffer.concat([header, rect, pixels]);
 }
 
-function startFakeRfbServer({ width, height, color }) {
+function startFakeRfbServer({ width, height, color, securityType = 1 }) {
     return new Promise(resolve => {
         const server = net.createServer(socket => {
             let buffer = Buffer.alloc(0);
@@ -74,7 +74,7 @@ function startFakeRfbServer({ width, height, color }) {
                         if (!need(12)) return;
                         take(12);
                         phase = 'security-choice';
-                        socket.write(Buffer.from([1, 1])); // one type: None
+                        socket.write(Buffer.from([1, securityType]));
                     } else if (phase === 'security-choice') {
                         if (!need(1)) return;
                         take(1);
@@ -178,6 +178,16 @@ test('captureVncScreenshot returns native pixels when scale is 1', async t => {
     assert.deepEqual({ width: shot.width, height: shot.height }, { width: 4, height: 4 });
     const decoded = PNG.sync.read(shot.png);
     assert.deepEqual([...decoded.data.subarray(0, 4)], [200, 100, 50, 255]);
+});
+
+test('captureVncScreenshot reports that a password-only server requires authentication', async t => {
+    const { server, port } = await startFakeRfbServer({ width: 4, height: 4, color: [0, 0, 0], securityType: 2 });
+    t.after(() => server.close());
+
+    await assert.rejects(captureVncScreenshot({ host: '127.0.0.1', port, timeoutMs: 5000 }), {
+        code: 'VNC_AUTH_REQUIRED',
+        httpStatus: 501,
+    });
 });
 
 test('captureVncScreenshot fails fast when nothing answers', async () => {

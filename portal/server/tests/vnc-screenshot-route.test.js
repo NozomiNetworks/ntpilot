@@ -21,6 +21,10 @@ function startRfbServer(port, width, height, color) {
         const server = net.createServer(socket => {
             let buffer = Buffer.alloc(0);
             let phase = 'version';
+            // The inventory can probe the VNC port without starting an RFB handshake.
+            socket.on('error', error => {
+                if (phase !== 'version' || error.code !== 'ECONNRESET') throw error;
+            });
             const need = n => buffer.length >= n;
             const take = n => {
                 const out = buffer.subarray(0, n);
@@ -81,7 +85,9 @@ function startRfbServer(port, width, height, color) {
                             if (!need(4)) return;
                             const count = buffer.readUInt16BE(2);
                             if (!need(4 + count * 4)) return;
-                            take(4 + count * 4);
+                            const message = take(4 + count * 4);
+                            assert.equal(count, 1);
+                            assert.equal(message.readInt32BE(4), 0);
                         } else if (type === 3) {
                             if (!need(10)) return;
                             take(10);
