@@ -1,6 +1,6 @@
 # NTPilot
 
-[![CI](https://github.com/NozomiNetworks/secres-ntpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/NozomiNetworks/secres-ntpilot/actions/workflows/ci.yml)
+[![CI](https://github.com/NozomiNetworks/ntpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/NozomiNetworks/ntpilot/actions/workflows/ci.yml)
 
 > The NTPilot Portal is tested on Debian 13 (KVM required). The
 > MCP server can run on any other system that reaches the Portal server over HTTPS.
